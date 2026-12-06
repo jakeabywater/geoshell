@@ -493,3 +493,76 @@ def modifier_parts(tiles, scheme):
     share = {f"{scheme.colours[k]['slot']} {scheme.colours[k]['role']}": round(float(cells[k] / cells.sum()), 3)
              for k in np.nonzero(cells)[0]}
     return scheme.colours[body]["slot"], parts, dict(body=scheme.colours[body]["role"], share=share)
+
+
+PLATE = 256.0        # P3C plate, mm
+EDGE = 4.0           # the pair's distance from the plate's edges
+TOWER_GAP = 8.0      # between the pair and the prime tower (Bambu keeps the tower's brim and ribs clear of it)
+TOWER_MAX = 60.0     # Bambu's default prime tower width on the P3C
+
+
+def plate_layout(points):
+    """Place a pair and its prime tower on the plate. The pair turns only about the vertical (quarter turns) and
+    sits in a corner, so the widest strip is left beside it for the tower, which is made narrower than Bambu's
+    60 mm default only if the strip needs it. points: every vertex of the pair and its modifiers, (n, 3).
+    Returns at=(x, y, quarter_turns) for write_3mf, and the tower (x, y, width)."""
+    p = np.asarray(points, float)[:, :2]
+    best = None
+    for q in range(4):
+        c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[q]
+        r = np.c_[p[:, 0] * c - p[:, 1] * s, p[:, 0] * s + p[:, 1] * c]
+        lo, hi = r.min(0), r.max(0)
+        strip = PLATE - EDGE - (hi[0] - lo[0]) - EDGE           # free width beside the pair, along x
+        if best is None or strip > best[0] + 1e-6:
+            best = (strip, q, lo, hi)
+    strip, q, lo, hi = best
+    at = (float(EDGE - lo[0]), float(EDGE - lo[1]), q)
+    w = float(min(TOWER_MAX, math.floor(strip - TOWER_GAP - 2 * EDGE)))
+    if w < 20:
+        raise SystemExit(f"no room for a prime tower beside this pair ({strip:.0f} mm free)")
+    tx = EDGE + (hi[0] - lo[0]) + TOWER_GAP + EDGE
+    return at, (round(float(tx), 1), round(EDGE + 20.0, 1), w)
+
+
+def project_settings(scheme, tower=None):
+    """Bambu Studio project settings for a cmykw tile (Metadata/project_settings.config), or None for palette.
+
+    Bambu's own defaults, unchanged: Bambu Lab P3C 0.4 nozzle, "0.20mm Standard @BBL P3C" (Mixed color sublayer
+    on, as Bambu recommends for mixing with a 0.4 nozzle) and "Bambu PLA Palette" in every slot. The template is
+    the Bambu Studio 2.9 command line's export of those presets. Slots 1-5 are the physical PLA Palette filaments
+    (Bambu wants them first), then one mixed filament per mix: components as 1-based slots, ratios summing to 1."""
+    if scheme.name != "cmykw":
+        return None
+    cfg = json.load(open(os.path.join(HERE, "p3c_project_settings.json")))
+    T = len(cfg["filament_settings_id"])                          # slots in the template
+    n = max(len(CMYKW_ORDER), max(scheme.slots()))
+    for k, v in cfg.items():                                      # per-filament lists, sized to n
+        if not isinstance(v, list):
+            continue
+        if len(v) == T:
+            cfg[k] = (v + [v[0]] * n)[:n]
+        elif len(v) == T * T:                                     # flush volumes, from -> to
+            off = [x for i, x in enumerate(v) if i % (T + 1)][0]
+            cfg[k] = ["0" if i == j else off for i in range(n) for j in range(n)]
+        elif len(v) == 2 * T:
+            cfg[k] = (v + [v[0]] * 2 * n)[:2 * n]
+        elif len(v) == T + 2:                                     # process, filaments, printer
+            cfg[k] = (v + [""] * n)[:n + 2]
+    comp = json.load(open(os.path.join(HERE, "cmykw_recipes.json")))["components"]
+    colour = [comp["Black" if c == "Key" else c].upper() for c in CMYKW_ORDER] + ["#808080"] * (n - len(CMYKW_ORDER))
+    mixed, comps, ratios = ["0"] * n, [""] * n, [""] * n
+    for e in scheme.colours:
+        s = e["slot"] - 1
+        colour[s] = e["hex"].upper()
+        if len(e["components"]) > 1:
+            tot = float(sum(e["ratios"]))
+            mixed[s] = "1"
+            comps[s] = ",".join(str(CMYKW_ORDER.index(c) + 1) for c in e["components"])
+            ratios[s] = ",".join(f"{r / tot:.4f}" for r in e["ratios"])
+    cfg.update(filament_colour=colour, filament_is_mixed=mixed, filament_mixed_components=comps,
+               filament_mixed_sublayer_ratios=ratios)
+    if tower is not None:                                         # from plate_layout: beside the pair
+        cfg.update(wipe_tower_x=[f"{tower[0]:g}"], wipe_tower_y=[f"{tower[1]:g}"], prime_tower_width=f"{tower[2]:g}")
+        if tower[2] < TOWER_MAX:                                  # a narrow tower: no corner ribs (they reach ~10 mm out)
+            cfg["prime_tower_rib_wall"] = "0"
+    return cfg

@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import json
 import math
 import zipfile
 
@@ -417,7 +418,7 @@ def paint(out, tiles, terrain_dirs):
     return v, f, code, report
 
 
-def write_3mf(path, v, f, code, name, parts=(), extruder=1):
+def write_3mf(path, v, f, code, name, parts=(), extruder=1, project=None, at=(128.0, 128.0)):
     """A plain 3MF with seam painting on its triangles (Bambu Studio's paint_seam attribute).
 
     Not tagged as a Bambu Studio project: a project needs plate and settings files, and without them the slicer
@@ -426,7 +427,14 @@ def write_3mf(path, v, f, code, name, parts=(), extruder=1):
     have to fit in memory as one string, with fixed timestamps, so the same tile always gives the same file.
 
     parts: extra modifier parts, (name, verts, tris, filament), as Bambu Studio's model_settings.config describes
-    them: one object made of components, the tile first (on filament `extruder`), then each modifier on its own."""
+    them: one object made of components, the tile first (on filament `extruder`), then each modifier on its own.
+    project: Bambu Studio project settings (a dict), written as Metadata/project_settings.config; the file is
+    then tagged as a Bambu Studio project, with one plate, so the slicer uses those settings.
+    at: where the build puts the mesh's origin on the plate (mm), and optionally a turn about the vertical,
+    in quarter turns anticlockwise: (x, y) or (x, y, quarters)."""
+    q = int(at[2]) % 4 if len(at) > 2 else 0
+    c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[q]                # 3MF: row vectors, p' = p M
+    rot = f"{c} {s} 0 {-s} {c} 0 0 0 1"
     ctypes = ('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
               '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
               '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
@@ -440,10 +448,24 @@ def write_3mf(path, v, f, code, name, parts=(), extruder=1):
                       f'      <metadata key="extruder" value="{int(ext)}"/>\n    </part>\n')
     settings = ('<?xml version="1.0" encoding="UTF-8"?>\n<config>\n'
                 f'  <object id="{top}">\n    <metadata key="name" value="{name}"/>\n'
-                f'    <metadata key="extruder" value="{int(extruder)}"/>\n' + "".join(pieces) +
-                '  </object>\n</config>\n')
+                f'    <metadata key="extruder" value="{int(extruder)}"/>\n' + "".join(pieces) + '  </object>\n')
+    tag = ""
+    if project:                                                   # a Bambu Studio project: tagged, with its plate
+        nf = len(project["filament_colour"])
+        tag = ' <metadata name="Application">BambuStudio-02.09.02.62</metadata>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n'
+        settings += ('  <plate>\n    <metadata key="plater_id" value="1"/>\n    <metadata key="plater_name" value=""/>\n'
+                     '    <metadata key="locked" value="false"/>\n'
+                     f'    <metadata key="filament_map_mode" value="{project.get("filament_map_mode", "Auto For Flush")}"/>\n'
+                     f'    <metadata key="filament_maps" value="{" ".join(["1"] * nf)}"/>\n'
+                     f'    <metadata key="filament_volume_maps" value="{" ".join(["0"] * nf)}"/>\n'
+                     f'    <model_instance>\n      <metadata key="object_id" value="{top}"/>\n'
+                     '      <metadata key="instance_id" value="0"/>\n'
+                     f'      <metadata key="identify_id" value="{top}"/>\n    </model_instance>\n  </plate>\n'
+                     '  <assemble>\n  </assemble>\n')
+    settings += '</config>\n'
     head = ('<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
+            '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"'
+            + (' xmlns:BambuStudio="http://schemas.bambulab.com/package/2021"' if project else '') + '>\n' + tag +
             '<resources>\n<object id="1" type="model">\n<mesh>\n<vertices>\n')
     assembly = ""
     if parts:
@@ -451,7 +473,7 @@ def write_3mf(path, v, f, code, name, parts=(), extruder=1):
                     + "".join(f'<component objectid="{k + 1}"/>\n' for k in range(len(parts) + 1))
                     + '</components>\n</object>\n')
     tail = (f'</resources>\n<build>\n'
-            f'<item objectid="{top}" transform="1 0 0 0 1 0 0 0 1 128 128 0" printable="1"/>\n</build>\n</model>\n')
+            f'<item objectid="{top}" transform="{rot} {at[0]:.3f} {at[1]:.3f} 0" printable="1"/>\n</build>\n</model>\n')
     step = 200_000
 
     def entry(name):                                              # fixed timestamps: the same tile, the same file
@@ -462,6 +484,8 @@ def write_3mf(path, v, f, code, name, parts=(), extruder=1):
         z.writestr(entry("[Content_Types].xml"), ctypes)
         z.writestr(entry("_rels/.rels"), rels)
         z.writestr(entry("Metadata/model_settings.config"), settings)
+        if project:
+            z.writestr(entry("Metadata/project_settings.config"), json.dumps(project, indent=4))
         with z.open(entry("3D/3dmodel.model"), "w") as out:       # no ZIP64: Bambu Studio reads it as empty
             out.write(head.encode())
             for i in range(0, len(v), step):

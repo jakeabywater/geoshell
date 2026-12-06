@@ -142,7 +142,12 @@ def _write(out, tiles, tdirs, name, out_dir, stl, say, scheme=None):
         from . import colour as C
         body, parts, info = C.modifier_parts(tiles, scheme)
         say(f"colour ({scheme.name}): body on filament {body}, {len(parts)} modifier parts, {info}")
-        SH.write_3mf(base + ".3mf", v, f, code, name, parts, body)
+        project, at = C.project_settings(scheme), (128.0, 128.0)
+        if project is not None:                                   # a Bambu project: pair in a corner, tower beside
+            at, tower = C.plate_layout(np.vstack([np.asarray(v, float)] + [pv for _, pv, _, _ in parts]))
+            project = C.project_settings(scheme, tower)
+            say(f"plate: pair at {tuple(round(x, 1) for x in at[:2])}, turned {90 * at[2]} deg; prime tower {tower}")
+        SH.write_3mf(base + ".3mf", v, f, code, name, parts, body, project, at)
     else:
         SH.write_3mf(base + ".3mf", v, f, code, name)
     tips = floating(np.asarray(v, float), np.asarray(f, np.int64))

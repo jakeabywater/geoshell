@@ -50,14 +50,43 @@ The colour choice is saved in `data/colour_{palette,cmykw}.json`, so every tile 
    and the geoshell process preset.
 3. **palette:** set filaments 1-7 to the colours in the table below, in that order (slot = filament number).
    Load the spools in the same tools.
-4. **cmykw:** filaments 1-5 are PLA Palette Cyan, Magenta, Yellow, Key (black) and White. Then add mixed filaments
-   6-15 in Bambu Studio's mixed-filament editor (as in Bambu's own PLA Palette guide), in this order, with the
-   components and ratios in the table below. The modifiers already point at slots 6-15.
-5. **Prime tower:** a pair fills most of the 256 mm plate. With the tower on, the command line reported it off
-   the plate or in conflict with the tiles wherever it was put; with the tower off, the pair sliced. In the app,
-   try dragging the tower into the free strip at the plate's left edge (x 2-37, y 45-256 with the pair centred),
-   or turn it off.
+4. **cmykw:** the file is a Bambu Studio project, set up already: printer Bambu Lab P3C 0.4 nozzle, process
+   **"0.20mm Standard @BBL P3C"** (Bambu's defaults, with *Mixed color sublayer* on), filaments 1-5 PLA Palette
+   Cyan, Magenta, Yellow, Key (black) and White, and mixed filaments 6-15 with the components and ratios in the
+   table below. Load the file's settings when Bambu Studio asks; nothing else needs setting. The geoshell process
+   presets are not used for cmykw.
+5. **Prime tower:** a pair fills most of the 256 mm plate. **cmykw:** the file puts the pair in the plate's
+   corner (turned about the vertical if that leaves more room) and the prime tower in the strip beside it: 30 mm
+   wide for the Alps pair instead of Bambu's 60 mm, and without its corner ribs, which reach about 10 mm out and
+   would leave the plate. Those are the only changes to Bambu's defaults. **palette:** with the tower on, the
+   command line reported it off the plate or in conflict with the tiles wherever it was put; with the tower off,
+   the pair sliced. In the app, drag the tower into the free strip at the plate's left edge (x 2-37, y 45-256 with
+   the pair centred), or turn it off.
 6. Check the seam preview (the seams belong on the backs), and slice.
+
+## How Bambu Studio mixes colours
+
+From Bambu's [Color Mixing](https://wiki.bambulab.com/en/bambu-studio/color-mixing) guide and the Bambu Studio
+source (`FilamentMixer.cpp`, `ToolOrdering.cpp`):
+
+* A mixed filament is 2 or 3 physical filaments of one type (all PLA) in a ratio. The physical filaments come
+  first in the list, then the mixed ones. In the project file a mix is `filament_is_mixed` = 1, its
+  `filament_mixed_components` the 1-based slots ("1,2") and its `filament_mixed_sublayer_ratios` the ratios,
+  summing to 1 ("0.75,0.25").
+* **Mixed color sublayer on** (Bambu's recommendation for a 0.4 mm nozzle, with the 0.20 or 0.24 mm presets):
+  each layer of a mixed colour is split into thinner sublayers, one per component, in its ratio (a 75/25 mix at
+  0.20 mm prints 0.15 mm then 0.05 mm). Sublayers go down to 0.02 mm; very thin ones can mark the surface, so
+  extreme ratios (1:9) are best avoided.
+* **Sublayer off** (for 0.08-0.12 mm layers): one component a layer, alternating in the ratio. Even ratios (1:1,
+  1:2, 1:3) blend; extreme ones stripe. The earlier version of these files was in this mode by accident (0.08 mm,
+  sublayer off), with ratios such as 15/85, which is the poor case.
+* Dark filaments dominate; two-component mixes are cleaner and more predictable than three. Do not combine
+  variable layer height with sublayers. Mixing suits near-vertical walls best, which is what a standing tile's
+  terrain is.
+* Bambu's other route is **Texture to Color Painting**: import a textured OBJ, glTF, GLB or FBX, and Bambu Studio
+  simplifies the colours and matches each to a CMYKW mix itself ("Use official mixing kit"). It could take the
+  imagery straight onto the mesh, with any number of colours, but it paints the surface rather than making the
+  slabs geoshell uses, and a 12-million-triangle pair is a heavy texture import. Not tried yet.
 
 ## What to buy
 
@@ -109,6 +138,20 @@ Spools are 1 kg, and include purge (below) and 10% spare. Shares are of the glob
 
 The days are of non-stop printing on one P3C; the "likely" figures use 10 s and 38 mg a change.
 
+**These whole-globe figures are for 0.08 mm layers with one component a layer.** The cmykw files now use Bambu's
+0.20 mm default with sublayers, which on the Alps pair roughly halves the tool changes and cuts the slicer time
+by about a third (below); the cmykw column has not been re-run for that yet.
+
+| Alps pair (00-12, 00-13), Bambu Studio 2.9 | palette, 0.08 mm, no tower | cmykw, 0.20 mm + sublayers, 30 mm tower |
+|---|---|---|
+| Layers | 2,379 | 952 |
+| Tool changes | 10,340 | 4,736 (tools 1-5 only) |
+| Print time (slicer) | 3 d 5 h | 1 d 9 h 34 m (app); 2 d 2 h (command line) |
+| Filament | 235 g | 406 g with the tower and flushing |
+
+The app and the command line slice the same file to the same tool changes, but their time models differ by
+about 50%. 0.20 mm layers also carry less of the mountains' relief than the 0.08 mm the plain tiles use.
+
 * **Measured on the Alps pair** (Bambu Studio command line, P3C, 0.08 mm, 2,379 layers): without colour,
   15 h 52 min and 185 g. With the palette colours, 10,340 tool changes (4.3 a layer), 235 g, and 23.3 h of
   printing before any tool changes: each colour region gets its own walls. The command line puts the whole
@@ -146,8 +189,9 @@ unknown.
 * **Tool changes dominate.** A colour change is per layer, and a land pair has around 2,400 layers at 0.08 mm,
   so every colour on a tile costs a swap on nearly every layer it crosses. Fewer colours on a pair, or 0.16 mm
   layers, cut this most.
-* **Not printed yet.** This is a prototype: the files slice in Bambu Studio 2.9, but no colour tile has been
-  printed.
+* **Not printed yet.** This is a prototype: the files slice in Bambu Studio 2.9 (the cmykw Alps pair checked in
+  the app: it loads its own settings, lists 6-15 as mixed filaments with their ratios, and slices without
+  warnings), but no colour tile has been printed.
 * **PLA, not PETG.** The printed tiles were PETG; the colour ranges (and PLA Palette) are PLA. The tiles only
   glue and clip together, so PLA should do, but PLA softens at about 55 °C: keep the globe out of strong sun.
 * **CMYKW gamut.** Bambu's measured recipes have no dark navy and no warm sand: deep ocean comes out a dusty
