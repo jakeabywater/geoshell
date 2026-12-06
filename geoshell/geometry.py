@@ -46,6 +46,15 @@ class Config:
     frame_frequency: int = 2        # the internal frame's geodesic frequency (hubs = its corners)
     pin_from_corner: float = 24.0   # pin this far in from its corner of the tile, along the base
     seam_band_mm: float = 9.0       # the back along a seam clears the terrain this far either side of it
+    # shells (shell.py)
+    shell_t: float = 4.0            # least thickness under the terrain
+    seam_d: float = 4.0             # least depth of the seam walls below the terrain
+    # how the tiles go together: "frame" (pins and magnets on a geodesic frame) or "glued" (edge to edge, lined up
+    # by short lengths of 1.75 mm filament in holes in the seam walls; no frame, no pins)
+    mount: str = "frame"
+    peg_d: float = 1.95             # glued: peg hole for 1.75 mm filament
+    peg_depth: float = 4.0          # glued: hole depth into each tile
+    pegs_per_edge: int = 3
 
     @property
     def a(self) -> float:           # equatorial radius, mm
@@ -58,6 +67,10 @@ class Config:
     @property
     def mm_per_m(self) -> float:
         return self.a / A_EARTH_M
+
+
+DESK = dict(diameter_mm=300.0, frequency=1, exaggeration=15.0, mount="glued", shell_t=2.0, seam_d=4.0,
+            axle_hole_d=6.4)        # the 30 cm desk globe: 20 tiles, one per icosahedron face, on a 6 mm axle
 
 
 def icosahedron(rotate_deg: float):

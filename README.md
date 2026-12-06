@@ -23,6 +23,7 @@ tiles you want, at the size you want. Your first tile, from nothing:
 
 Open the `.3mf` in Bambu Studio (or any slicer), set **Seam position: Nearest** and supports off, and print
 (the full settings are under [Printing](#printing)). For a half-size globe, add `--diameter-mm 750` before `tiles`.
+For a 30 cm desk globe (20 tiles glued edge to edge, no frame), add `--desk`: see [docs/desk.md](docs/desk.md).
 
 `geoshell` turns NOAA's ETOPO 2022 elevation data into printable files: the tiles (as `.3mf`, two per plate)
 and the printed hardware that holds them (frame hubs, joint plates, strut clamps).

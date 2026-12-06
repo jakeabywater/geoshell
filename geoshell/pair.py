@@ -40,10 +40,21 @@ class Context:
         self.cfg = cfg
         glob = G.load_geotiff(os.path.join(data_dir, GLOBAL_60S))
         self.scheme = None
-        if colour:                                             # solved on the whole globe, before smoothing
+        self.texture = colour == "texture"
+        if self.texture:                                       # full colour per vertex: no scheme to solve
+            from . import colour as C
+            self.imagery = C.Imagery(data_dir)
+        elif colour:                                           # solved on the whole globe, before smoothing
             from . import colour as C
             self.imagery = C.Imagery(data_dir)
             self.scheme = C.scheme_for(colour, data_dir, glob, self.imagery, say=say)
+        if cfg.mount == "glued":                               # no frame, so no joint plan. A small globe: the 1' grid
+            mesh_deg = math.degrees(SH.SPACING_MM / cfg.a)     # is already finer than the tiles' mesh; smooth it to that
+            glob.smooth(0.5 * mesh_deg / glob.pixel_deg)
+            self.plan = None
+            self.elev = glob
+            self.back = SH.Back(cfg, glob)
+            return
         mesh_deg = math.degrees(cfg.spacing_mm / cfg.a)
         glob.smooth(0.5 * mesh_deg / glob.pixel_deg)           # anti-alias to the plan's mesh spacing
         self.plan = J.solve(cfg, glob)
@@ -87,6 +98,9 @@ def move(P, X):
 
 
 def _move_colour(P, X):
+    """Everything that follows the tile but isn't part of the solid: its colour slabs, and `place`, the map from
+    the globe to where the tile now is (for texture colour)."""
+    P["place"] = X[:, :3] @ P["place"] + np.column_stack([np.zeros((3, 3)), X[:, 3]])
     if "colour" in P:
         P["colour"]["slabs"] = {k: m.transform(X) for k, m in P["colour"]["slabs"].items()}
 
@@ -132,7 +146,7 @@ def _clean(out, again):
     return out
 
 
-def _write(out, tiles, tdirs, name, out_dir, stl, say, scheme=None):
+def _write(out, tiles, tdirs, name, out_dir, stl, say, scheme=None, texture=None):
     v, f, code, report = SH.paint(out, tiles, tdirs)
     say(f"painted: {report}")
     base = os.path.join(out_dir, name)
@@ -150,6 +164,11 @@ def _write(out, tiles, tdirs, name, out_dir, stl, say, scheme=None):
         SH.write_3mf(base + ".3mf", v, f, code, name, parts, body, project, at)
     else:
         SH.write_3mf(base + ".3mf", v, f, code, name)
+    if texture is not None:                                   # (cfg, elev, imagery)
+        from . import colour as C
+        rgb, n_terrain = C.vertex_colours(np.asarray(v, float), tiles, *texture)
+        C.write_colour_obj(base + ".obj", np.asarray(v, float), np.asarray(f, np.int64), rgb)
+        say(f"texture: {n_terrain} of {len(v)} vertices on the terrain; {base}.obj")
     tips = floating(np.asarray(v, float), np.asarray(f, np.int64))
     say(f"floating starts: {len(tips)}" + (f" at heights {sorted(round(float(v[i, 2]), 1) for i in tips)[:12]}" if len(tips) else ""))
     return base + ".3mf"
@@ -307,7 +326,7 @@ def build_pair(ctx: Context, tids, out_dir, spacing=SH.SPACING_MM, offset=0.2, c
         _move_colour(P, np.column_stack([np.eye(3), sh]))
     tdirs = [(np.mean(np.asarray(P["K"].bounding_box()).reshape(2, 3), 0) + sh, P["R"] @ up) for P in tiles]
     name = f"shellpair_{A['tid']}_{B['tid']}_offset{int(round(offset * 100))}_1fins" + name_suffix
-    path = _write(out, tiles, tdirs, name, out_dir, stl, say, ctx.scheme)
+    path = _write(out, tiles, tdirs, name, out_dir, stl, say, ctx.scheme, _texture(ctx))
     bb = out.bounding_box()
     return path, dict(base_gap_at_plate_mm=round(yb(0) - ya(0), 1), fin=fin_info,
                       footprint_mm=[round(bb[3] - bb[0]), round(bb[4] - bb[1])], height_mm=round(bb[5], 1),
@@ -332,10 +351,14 @@ def build_single(ctx: Context, tid, out_dir, spacing=SH.SPACING_MM, stl=False, s
     out = out.translate(shift.tolist())
     _move_colour(P, np.column_stack([np.eye(3), shift]))
     tdirs = [(c + shift, t) for c, t in tdirs]
-    path = _write(out, tiles, tdirs, f"shell_{tid}" + name_suffix, out_dir, stl, say, ctx.scheme)
+    path = _write(out, tiles, tdirs, f"shell_{tid}" + name_suffix, out_dir, stl, say, ctx.scheme, _texture(ctx))
     bb = out.bounding_box()
     return path, dict(footprint_mm=[round(bb[3] - bb[0]), round(bb[4] - bb[1])], height_mm=round(bb[5], 1),
                       pieces=len(out.decompose()), volume_cm3=round(out.volume() / 1000, 1))
+
+
+def _texture(ctx):
+    return (ctx.cfg, ctx.elev, ctx.imagery) if ctx.texture else None
 
 
 def timer():

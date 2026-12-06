@@ -26,8 +26,7 @@ from . import geometry as G
 from . import standing as SU
 
 
-SHELL_T = 4.0        # least thickness under the terrain, mm
-SEAM_D = 4.0         # least depth of the seam walls below the terrain, mm
+# the least thickness under the terrain, and the least depth of the seam walls below it: cfg.shell_t, cfg.seam_d
 DEGREE = 10          # Bezier degree of the back's patch: more control points inside the tile, so it can follow
                      # the terrain locally (at 6 there were only 10 interior points, and one tight spot made whole
                      # corners sag: 16-04 had a lump 10.7 mm thick. 10 saves about 5% of a shell, up to 17%)
@@ -113,7 +112,7 @@ class Back:
             g = np.arange(-CORNER_R, CORNER_R + 0.01, 0.5)
             X, Y = np.meshgrid(g, g); keep = X ** 2 + Y ** 2 <= CORNER_R ** 2
             pts = P + (X[keep][:, None] * e1 + Y[keep][:, None] * e2) / self.cfg.a
-            self.corners[key] = float(self._r(pts).min()) - SEAM_D
+            self.corners[key] = float(self._r(pts).min()) - self.cfg.seam_d
         return self.corners[key]
 
     def edge(self, P, Q):
@@ -134,7 +133,7 @@ class Back:
             r = np.min([self._r(line + o * w) for o in offs], axis=0)
             B = bern1(s, d)
             A = B[:, 1:d]
-            rhs = r - SEAM_D - B[:, 0] * cP - B[:, d] * cQ
+            rhs = r - self.cfg.seam_d - B[:, 0] * cP - B[:, d] * cQ
             x, slack = _lp_max(A, rhs, d - 1)
             self.edges[key] = (np.concatenate([[cP], x, [cQ]]), slack)
         ctrl, slack = self.edges[key]
@@ -164,7 +163,7 @@ class Back:
         order = np.lexsort((r, key))
         first = order[np.r_[True, key[order][1:] != key[order][:-1]]]
         Bm = bernstein(Lb[first], d)
-        rhs = r[first] - SHELL_T - Bm[:, ~free] @ ctrl[~free]
+        rhs = r[first] - self.cfg.shell_t - Bm[:, ~free] @ ctrl[~free]
         if free.any():
             x, sl = _lp_max(Bm[:, free], rhs, int(free.sum()))
             ctrl[free] = x
@@ -314,10 +313,11 @@ def tile_parts(tid, cfg, glob, elev, plan, back: Back):
     """Solid tile, its back fit and everything needed to cut a shell from it, in the print frame."""
     lay = G.Layout(cfg)
     t = lay.by_id[tid]
-    if any(abs(abs(c[2]) - 1) < 1e-9 for c in t.corners):
+    glued = cfg.mount == "glued"
+    if not glued and any(abs(abs(c[2]) - 1) < 1e-9 for c in t.corners):
         raise SystemExit(f"{tid} is a polar tile: not supported yet (it needs the axle hole and the polar plate)")
     n = G.grid_counts(cfg, lay)
-    mesh = G.tile_mesh(t, n, cfg, elev, plan.tiles[tid])
+    mesh = G.tile_mesh(t, n, cfg, elev, None if glued else plan.tiles[tid])
     corners = np.array(t.corners)
     n_top = len(mesh["top"])
     top = np.asarray(mesh["verts"])[:n_top]
@@ -335,10 +335,38 @@ def tile_parts(tid, cfg, glob, elev, plan, back: Back):
     # the solid its own original id, which survives every boolean: the seam painting finds the tile's faces by it.
     S = Manifold(Mesh(vert_properties=v.astype(np.float32), tri_verts=F.astype(np.uint32), face_id=cls)).as_original()
     S_id = S.original_id()
-    pins = [(np.asarray(p["x"], float), np.asarray(p["axis"], float)) for p in plan.tiles[tid]["pins"]]
+    pins = [] if glued else [(np.asarray(p["x"], float), np.asarray(p["axis"], float)) for p in plan.tiles[tid]["pins"]]
+    pegs = peg_holes(corners, cfg, back) if glued else None
     return dict(tid=tid, t=t, cfg=cfg, corners=corners, ctrl=ctrl, fit=fit, S=S, S_id=S_id, T=T,
-                globe_from_print=np.linalg.inv(T), pins=pins,
+                globe_from_print=np.linalg.inv(T), pins=pins, pegs=pegs,
                 solid_cm3=round(S.volume() / 1000, 1))
+
+
+def peg_holes(corners, cfg, back: Back):
+    """Glued tiles: holes for short lengths of filament across every seam, square to the seam plane, so
+    neighbours line up while the glue sets. Placed from the shared edge only (the back's edge curve and the global
+    terrain along it), so both tiles of a seam get the same holes. Each sits between the back's edge and
+    the lowest terrain near it, a little nearer the terrain. Globe frame."""
+    holes = []
+    k = cfg.pegs_per_edge
+    s = (np.arange(k) + 1.0) / (k + 1)                       # symmetric, so the edge's direction doesn't matter
+    for a in range(3):
+        Pa, Pb = corners[a], corners[(a + 1) % 3]
+        ctrl, _ = back.edge(Pa, Pb)
+        r_back = bern1(s, back.d) @ ctrl
+        w = G._unit(np.cross(Pa, Pb))
+        along = G._unit(Pb - Pa)
+        for si, rb in zip(s, r_back):
+            U = G._unit((1 - si) * Pa + si * Pb)
+            g = np.linspace(-1.0, 1.0, 5)
+            near = [U + (x * 2.0 * along + y * (cfg.peg_depth + 1.0) * w) / cfg.a for x in g for y in g]
+            rt = float(back._r(np.array(near)).min())
+            c = U * (rb + 0.6 * (rt - rb))                    # a little nearer the terrain: inside, the back rises
+            h = 2 * cfg.peg_depth
+            cyl = Manifold.cylinder(h, cfg.peg_d / 2, cfg.peg_d / 2, 24).translate([0, 0, -h / 2])
+            e1 = G._unit(np.cross(w, U))
+            holes.append(cyl.transform(np.column_stack([e1, np.cross(w, e1), w, c])))
+    return Manifold.batch_boolean(holes, OpType.Add)
 
 
 def standing_shell(P):
@@ -358,8 +386,12 @@ def standing_shell(P):
     posts_gap = _posts(P["pins"], A, Rp + SU.GAP)
     text = _vcarve(P["tid"], P["corners"], P["ctrl"], d, cfg).transform(A)
     text_clear = _text_clearance(P["tid"], P["corners"], P["ctrl"], d, cfg, widen=0.6).transform(A)
-    K = ((m ^ keep0) - text) + (m ^ Manifold.batch_boolean(posts, OpType.Add))   # the cut's flat floor sets its depth
-    P.update(m=m, R=R, A=A, keep0=keep0, keep_gap=keep_gap, keep_tab=keep_tab, posts=posts, posts_gap=posts_gap,
+    K = (m ^ keep0) - text
+    if posts:
+        K = K + (m ^ Manifold.batch_boolean(posts, OpType.Add))   # the cut's flat floor sets its depth
+    if P.get("pegs") is not None:
+        K = K - P["pegs"].transform(A)
+    P.update(m=m, R=R, A=A, place=A.copy(), keep0=keep0, keep_gap=keep_gap, keep_tab=keep_tab, posts=posts, posts_gap=posts_gap,
              text_clear=text_clear ^ reg(-SU.GAP - 0.5), K=K, stand_info=info,
              ids=dict(back=keep0.original_id(), posts=[p.original_id() for p in posts]))
     return P

@@ -404,6 +404,59 @@ def tile_slabs(P, cfg, elev, imagery, scheme, res=RES):
     return dict(slabs=slabs, cells=cells, grid=R)
 
 
+# ---------------------------------------------------------------------------------------------- texture (vertex) colour
+SEA_RAMP = ((0.0, "#62A8DC"), (SHELF_M, "#62A8DC"), (SLOPE_M, "#2E6DB4"), (-6000.0, "#163D7A"))   # depth (m), sRGB
+BODY_RGB = "#F2F2F2"         # everything that isn't terrain: the back, fins, seam walls
+
+
+def true_colour(lat, lon, elev, imagery):
+    """Full colour, not a scheme: the imagery on land, lifted as for the schemes (tone), and a depth ramp at sea
+    through the cmykw scheme's sea colours. sRGB 0-255."""
+    h = np.asarray(elev.sample(lat, lon), float)
+    rgb = imagery.sample(lat, lon)
+    out = _lab_to_rgb(tone(lab(rgb)))
+    w = is_water(h, rgb)
+    if w.any():
+        d = np.array([s[0] for s in SEA_RAMP])[::-1]
+        L = lab(np.array([hex_rgb(s[1]) for s in SEA_RAMP]))[::-1]
+        sea = np.stack([np.interp(np.minimum(h[w], 0.0), d, L[:, k]) for k in range(3)], -1)
+        out[w] = _lab_to_rgb(sea)
+    return out
+
+
+def vertex_colours(v, tiles, cfg, elev, imagery, tol=0.03):
+    """A colour for every vertex of the written mesh (plate frame): true_colour where the vertex is on some tile's
+    terrain (within tol of it, inside the tile), BODY_RGB elsewhere. Returns (rgb 0-255, how many on terrain)."""
+    rgb = np.tile(hex_rgb(BODY_RGB), (len(v), 1))
+    done = np.zeros(len(v), bool)
+    for P in tiles:
+        M = P["place"]                                         # globe -> plate
+        g = (v - M[:, 3]) @ M[:, :3]                           # plate -> globe (M's 3 x 3 part is a rotation)
+        r = np.linalg.norm(g, axis=1)
+        U = g / r[:, None]
+        W = np.linalg.solve(np.asarray(P["corners"]).T, U.T).T
+        inside = (W > -1e-4).all(1) & ~done
+        on = inside & (np.abs(r - G.surface_radius(U, cfg, elev)) < tol)
+        if on.any():
+            lat, lon, _ = G.unit_to_geodetic(U[on], cfg)
+            rgb[on] = true_colour(lat, lon, elev, imagery)
+            done |= on
+    return rgb, int(done.sum())
+
+
+def write_colour_obj(path, v, f, rgb):
+    """Wavefront OBJ with a colour on every vertex (`v x y z r g b`), which Bambu Studio's OBJ import reads."""
+    step = 200_000
+    c = np.clip(rgb / 255.0, 0, 1)
+    with open(path, "w", newline="\n") as out:
+        out.write("# geoshell: vertex colours from Blue Marble imagery and ETOPO depth\n")
+        for i in range(0, len(v), step):
+            out.write("".join(f"v {a:.4f} {b:.4f} {z:.4f} {r:.3f} {g:.3f} {bl:.3f}\n"
+                              for (a, b, z), (r, g, bl) in zip(v[i:i + step].tolist(), c[i:i + step].tolist())))
+        for i in range(0, len(f), step):
+            out.write("".join(f"f {a + 1} {b + 1} {cc + 1}\n" for a, b, cc in f[i:i + step].tolist()))
+
+
 def preview_map(scheme, elev, imagery, path, width=3600):
     """The whole globe in the scheme's printed colours (equirectangular PNG)."""
     from PIL import Image

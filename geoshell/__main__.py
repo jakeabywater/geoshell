@@ -8,7 +8,8 @@
     python -m geoshell joints --tile 00-12        the plates, stalks and spacers under a tile
     python -m geoshell pinguide                   guides for gluing the tile pins in at the right depth and lean
 
-Sizes: --diameter-mm (default 1500) and --exaggeration (default 5) apply to every command.
+Sizes: --diameter-mm (default 1500) and --exaggeration (default 5) apply to every command; --desk gives the
+30 cm desk globe (20 glued tiles, 15x relief).
 """
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ def main(argv=None):
     p.add_argument("--data-dir", default="data", help="where the elevation data lives (default ./data)")
     p.add_argument("--diameter-mm", type=float, help="equatorial diameter (default 1500)")
     p.add_argument("--exaggeration", type=float, help="vertical exaggeration (default 5)")
+    p.add_argument("--desk", action="store_true",
+                   help="the 30 cm desk globe: 20 tiles glued edge to edge, 15x relief, a 6 mm axle (see docs/desk.md)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("data", help="download ETOPO 2022 and build the 30\" grid (resumable)")
@@ -38,8 +41,9 @@ def main(argv=None):
     sp.add_argument("--offset", type=float, default=0.2, help="pair: slide along the plate, as a share of the base length")
     sp.add_argument("--clear", type=float, default=2.0, help="pair: closest the two shells come, mm")
     sp.add_argument("--stl", action="store_true", help="also write an .stl (large; the .3mf is what gets printed)")
-    sp.add_argument("--colour", choices=("palette", "cmykw"),
-                    help="full colour for a tool changer: one filament per tool, or CMYKW mixes (see `colours`)")
+    sp.add_argument("--colour", choices=("palette", "cmykw", "texture"),
+                    help="full colour for a tool changer: one filament per tool, or CMYKW mixes (see `colours`); "
+                         "texture: also an .obj with a colour on every vertex, for the slicer's colour import")
     sp.add_argument("--out", default=os.path.join("build", "tiles"))
 
     sp = sub.add_parser("colours", help="solve a colour scheme from the whole globe; shopping list, map, survey")
@@ -60,16 +64,18 @@ def main(argv=None):
     sp.add_argument("--out", default=os.path.join("build", "jigs"))
 
     args = p.parse_args(argv)
-    cfg = G.Config()
+    cfg = G.Config(**G.DESK) if args.desk else G.Config()
     if args.diameter_mm:
         cfg = dataclasses.replace(cfg, diameter_mm=args.diameter_mm)
     if args.exaggeration:
         cfg = dataclasses.replace(cfg, exaggeration=args.exaggeration)
 
+    if cfg.mount == "glued" and args.cmd in ("hubs", "joints", "pinguide"):
+        p.error(f"the desk globe has no frame, joints or pins: `{args.cmd}` is for the 1.5 m globe")
     known = G.Layout(cfg).by_id
     for tid in getattr(args, "tile", []) or []:
         if tid not in known:
-            p.error(f"no tile {tid!r}: ids run from 00-00 to 19-15 (use `find LAT LON`)")
+            p.error(f"no tile {tid!r}: ids run from 00-00 to {G.Layout(cfg).tiles[-1].id} (use `find LAT LON`)")
 
     if args.cmd == "data":
         from .data import fetch_all
