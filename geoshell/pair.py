@@ -36,9 +36,14 @@ class Context:
     """Everything shared by all tiles: the joint plan (from the 1' grid, smoothed to the plan's 0.3 mm spacing),
     the 30" grid for terrain and backs, and the back fitter, whose corner and edge solutions every tile shares."""
 
-    def __init__(self, cfg: G.Config, data_dir: str, terrain: bool = True, say=print):
+    def __init__(self, cfg: G.Config, data_dir: str, terrain: bool = True, say=print, colour=None):
         self.cfg = cfg
         glob = G.load_geotiff(os.path.join(data_dir, GLOBAL_60S))
+        self.scheme = None
+        if colour:                                             # solved on the whole globe, before smoothing
+            from . import colour as C
+            self.imagery = C.Imagery(data_dir)
+            self.scheme = C.scheme_for(colour, data_dir, glob, self.imagery, say=say)
         mesh_deg = math.degrees(cfg.spacing_mm / cfg.a)
         glob.smooth(0.5 * mesh_deg / glob.pixel_deg)           # anti-alias to the plan's mesh spacing
         self.plan = J.solve(cfg, glob)
@@ -49,7 +54,11 @@ class Context:
 
     def shell(self, tid, spacing):
         cfg = dataclasses.replace(self.cfg, spacing_mm=spacing)
-        return SH.standing_shell(SH.tile_parts(tid, cfg, self.elev, self.elev, self.plan, self.back))
+        P = SH.standing_shell(SH.tile_parts(tid, cfg, self.elev, self.elev, self.plan, self.back))
+        if self.scheme is not None:
+            from . import colour as C
+            P["colour"] = C.tile_slabs(P, cfg, self.elev, self.imagery, self.scheme)
+        return P
 
 
 def floating(v, f, plate=0.15):
@@ -74,6 +83,12 @@ def move(P, X):
     P["posts_gap"] = [q.transform(X) for q in P["posts_gap"]]
     P["R"] = X[:, :3] @ P["R"]
     P["m"] = P["m"].transform(X)
+    _move_colour(P, X)
+
+
+def _move_colour(P, X):
+    if "colour" in P:
+        P["colour"]["slabs"] = {k: m.transform(X) for k, m in P["colour"]["slabs"].items()}
 
 
 def closest_shift(pa, pb, clear, cell=2.0):
@@ -117,13 +132,19 @@ def _clean(out, again):
     return out
 
 
-def _write(out, tiles, tdirs, name, out_dir, stl, say):
+def _write(out, tiles, tdirs, name, out_dir, stl, say, scheme=None):
     v, f, code, report = SH.paint(out, tiles, tdirs)
     say(f"painted: {report}")
     base = os.path.join(out_dir, name)
     if stl:
         G.write_stl(base + ".stl", v, f, name)
-    SH.write_3mf(base + ".3mf", v, f, code, name)
+    if scheme is not None:
+        from . import colour as C
+        body, parts, info = C.modifier_parts(tiles, scheme)
+        say(f"colour ({scheme.name}): body on filament {body}, {len(parts)} modifier parts, {info}")
+        SH.write_3mf(base + ".3mf", v, f, code, name, parts, body)
+    else:
+        SH.write_3mf(base + ".3mf", v, f, code, name)
     tips = floating(np.asarray(v, float), np.asarray(f, np.int64))
     say(f"floating starts: {len(tips)}" + (f" at heights {sorted(round(float(v[i, 2]), 1) for i in tips)[:12]}" if len(tips) else ""))
     return base + ".3mf"
@@ -273,12 +294,15 @@ def build_pair(ctx: Context, tids, out_dir, spacing=SH.SPACING_MM, offset=0.2, c
         out = out.transform(np.column_stack([turn, np.zeros(3)]))
         for P in tiles:
             P["R"] = turn @ P["R"]; P["K"] = P["K"].transform(np.column_stack([turn, np.zeros(3)]))
+            _move_colour(P, np.column_stack([turn, np.zeros(3)]))
     bb = out.bounding_box()
     sh = np.array([-(bb[0] + bb[3]) / 2, -(bb[1] + bb[4]) / 2, -bb[2]])
     out = out.translate(sh.tolist())
+    for P in tiles:
+        _move_colour(P, np.column_stack([np.eye(3), sh]))
     tdirs = [(np.mean(np.asarray(P["K"].bounding_box()).reshape(2, 3), 0) + sh, P["R"] @ up) for P in tiles]
     name = f"shellpair_{A['tid']}_{B['tid']}_offset{int(round(offset * 100))}_1fins" + name_suffix
-    path = _write(out, tiles, tdirs, name, out_dir, stl, say)
+    path = _write(out, tiles, tdirs, name, out_dir, stl, say, ctx.scheme)
     bb = out.bounding_box()
     return path, dict(base_gap_at_plate_mm=round(yb(0) - ya(0), 1), fin=fin_info,
                       footprint_mm=[round(bb[3] - bb[0]), round(bb[4] - bb[1])], height_mm=round(bb[5], 1),
@@ -301,8 +325,9 @@ def build_single(ctx: Context, tid, out_dir, spacing=SH.SPACING_MM, stl=False, s
     bb = out.bounding_box()
     shift = np.array([-(bb[0] + bb[3]) / 2, -(bb[1] + bb[4]) / 2, -bb[2]])
     out = out.translate(shift.tolist())
+    _move_colour(P, np.column_stack([np.eye(3), shift]))
     tdirs = [(c + shift, t) for c, t in tdirs]
-    path = _write(out, tiles, tdirs, f"shell_{tid}" + name_suffix, out_dir, stl, say)
+    path = _write(out, tiles, tdirs, f"shell_{tid}" + name_suffix, out_dir, stl, say, ctx.scheme)
     bb = out.bounding_box()
     return path, dict(footprint_mm=[round(bb[3] - bb[0]), round(bb[4] - bb[1])], height_mm=round(bb[5], 1),
                       pieces=len(out.decompose()), volume_cm3=round(out.volume() / 1000, 1))

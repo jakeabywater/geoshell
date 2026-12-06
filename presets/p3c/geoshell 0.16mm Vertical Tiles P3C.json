@@ -1,0 +1,22 @@
+{
+    "bottom_color_penetration_layers": "4",
+    "bottom_shell_layers": "4",
+    "brim_type": "no_brim",
+    "enable_prime_tower": "1",
+    "from": "User",
+    "infill_combination": "1",
+    "inherits": "0.08mm High Quality @BBL P3C",
+    "layer_height": "0.16",
+    "name": "geoshell 0.16mm Vertical Tiles P3C",
+    "print_settings_id": "geoshell 0.16mm Vertical Tiles P3C",
+    "seam_position": "nearest",
+    "skeleton_infill_density": "10%",
+    "skin_infill_density": "10%",
+    "sparse_infill_density": "10%",
+    "sparse_infill_pattern": "zig-zag",
+    "thick_bridges": "1",
+    "top_color_penetration_layers": "8",
+    "top_shell_layers": "8",
+    "version": "2.9.0.0",
+    "wall_loops": "3"
+}

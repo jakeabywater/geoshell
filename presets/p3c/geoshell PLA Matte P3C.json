@@ -1,0 +1,13 @@
+{
+    "filament_scarf_seam_type": [
+        "all"
+    ],
+    "filament_settings_id": "geoshell PLA Matte P3C",
+    "from": "User",
+    "inherits": "Bambu PLA Matte @BBL P3C",
+    "name": "geoshell PLA Matte P3C",
+    "slow_down_layer_time": [
+        "8"
+    ],
+    "version": "2.9.0.0"
+}

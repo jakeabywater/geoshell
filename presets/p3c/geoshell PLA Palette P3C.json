@@ -1,0 +1,13 @@
+{
+    "filament_scarf_seam_type": [
+        "all"
+    ],
+    "filament_settings_id": "geoshell PLA Palette P3C",
+    "from": "User",
+    "inherits": "Bambu PLA Palette @BBL P3C 0.4 nozzle",
+    "name": "geoshell PLA Palette P3C",
+    "slow_down_layer_time": [
+        "8"
+    ],
+    "version": "2.9.0.0"
+}

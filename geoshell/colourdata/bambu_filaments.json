@@ -1,0 +1,569 @@
+{
+ "source": "Bambu Studio 2.x, resources/profiles/BBL/filament/filaments_color_codes.json",
+ "filaments": [
+  {
+   "type": "PLA Basic",
+   "name": "Orange",
+   "code": "10300",
+   "hex": "#FF6A13"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Pumpkin Orange",
+   "code": "10301",
+   "hex": "#FF9016"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Blue Gray",
+   "code": "10602",
+   "hex": "#5B6579"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Cobalt Blue",
+   "code": "10604",
+   "hex": "#0056B8"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Turquoise",
+   "code": "10605",
+   "hex": "#00B1B7"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Cyan",
+   "code": "10603",
+   "hex": "#0086D6"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Blue",
+   "code": "10601",
+   "hex": "#0A2989"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Gray",
+   "code": "10103",
+   "hex": "#8E9089"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Silver",
+   "code": "10102",
+   "hex": "#A6A9AA"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Light Gray",
+   "code": "10104",
+   "hex": "#D1D3D5"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Dark Gray",
+   "code": "10105",
+   "hex": "#545454"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Mistletoe Green",
+   "code": "10502",
+   "hex": "#3F8E43"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Bright Green",
+   "code": "10503",
+   "hex": "#BECF00"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Bambu Green",
+   "code": "10501",
+   "hex": "#00AE42"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Black",
+   "code": "10101",
+   "hex": "#000000"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Brown",
+   "code": "10800",
+   "hex": "#9D432C"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Cocoa Brown",
+   "code": "10802",
+   "hex": "#6F5034"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Beige",
+   "code": "10201",
+   "hex": "#F7E6DE"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Pink",
+   "code": "10203",
+   "hex": "#F55A74"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Indigo Purple",
+   "code": "10701",
+   "hex": "#482960"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Purple",
+   "code": "10700",
+   "hex": "#5E43B7"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Magenta",
+   "code": "10202",
+   "hex": "#EC008C"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Red",
+   "code": "10200",
+   "hex": "#C12E1F"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Maroon Red",
+   "code": "10205",
+   "hex": "#9D2235"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Hot Pink",
+   "code": "10204",
+   "hex": "#F5547C"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Jade White",
+   "code": "10100",
+   "hex": "#FFFFFF"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Yellow",
+   "code": "10400",
+   "hex": "#F4EE2A"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Sunflower Yellow",
+   "code": "10402",
+   "hex": "#FEC600"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Bronze",
+   "code": "10801",
+   "hex": "#847D48"
+  },
+  {
+   "type": "PLA Basic",
+   "name": "Gold",
+   "code": "10401",
+   "hex": "#E4BD68"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Mandarin Orange",
+   "code": "11300",
+   "hex": "#F99963"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Sky Blue",
+   "code": "11603",
+   "hex": "#56B7E6"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Marine Blue",
+   "code": "11600",
+   "hex": "#0078BF"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Ice Blue",
+   "code": "11601",
+   "hex": "#A3D8E1"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Dark Blue",
+   "code": "11602",
+   "hex": "#042F56"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Nardo Gray",
+   "code": "11104",
+   "hex": "#757575"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Ash Gray",
+   "code": "11102",
+   "hex": "#9B9EA0"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Apple Green",
+   "code": "11502",
+   "hex": "#C2E189"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Grass Green",
+   "code": "11500",
+   "hex": "#61C680"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Dark Green",
+   "code": "11501",
+   "hex": "#68724D"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Charcoal",
+   "code": "11101",
+   "hex": "#000000"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Dark Chocolate",
+   "code": "11802",
+   "hex": "#4D3324"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Latte Brown",
+   "code": "11800",
+   "hex": "#D3B7A7"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Dark Brown",
+   "code": "11801",
+   "hex": "#7D6556"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Caramel",
+   "code": "11803",
+   "hex": "#AE835B"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Sakura Pink",
+   "code": "11201",
+   "hex": "#E8AFCF"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Lilac Purple",
+   "code": "11700",
+   "hex": "#AE96D4"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Scarlet Red",
+   "code": "11200",
+   "hex": "#DE4343"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Terracotta",
+   "code": "11203",
+   "hex": "#B15533"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Plum",
+   "code": "11204",
+   "hex": "#950051"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Dark Red",
+   "code": "11202",
+   "hex": "#BB3D43"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Ivory White",
+   "code": "11100",
+   "hex": "#FFFFFF"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Bone White",
+   "code": "11103",
+   "hex": "#CBC6B8"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Lemon Yellow",
+   "code": "11400",
+   "hex": "#F7D959"
+  },
+  {
+   "type": "PLA Matte",
+   "name": "Desert Tan",
+   "code": "11401",
+   "hex": "#E8DBB7"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Black",
+   "code": "30105",
+   "hex": "#000000"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "White",
+   "code": "30106",
+   "hex": "#FFFFFF"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Gray",
+   "code": "30107",
+   "hex": "#7F7E83"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Yellow",
+   "code": "30402",
+   "hex": "#FCE300"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Red",
+   "code": "30201",
+   "hex": "#D6001C"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Reflex Blue",
+   "code": "30603",
+   "hex": "#001489"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Dark Brown",
+   "code": "30800",
+   "hex": "#4F2C1D"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Green",
+   "code": "30502",
+   "hex": "#009639"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Orange",
+   "code": "30301",
+   "hex": "#FF671F"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Pine Green",
+   "code": "30503",
+   "hex": "#034638"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Navy Blue",
+   "code": "30604",
+   "hex": "#0086D6"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Misty Blue",
+   "code": "30108",
+   "hex": "#688197"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Dark Beige",
+   "code": "30403",
+   "hex": "#DBC8B6"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Purple",
+   "code": "30701",
+   "hex": "#8A75D1"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Sunflower Yellow",
+   "code": "30404",
+   "hex": "#FFB81C"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Bright Green",
+   "code": "30504",
+   "hex": "#97D700"
+  },
+  {
+   "type": "PETG Basic",
+   "name": "Hot Pink",
+   "code": "30702",
+   "hex": "#F277C6"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "White",
+   "code": "35100",
+   "hex": "#FFFFFF"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Black",
+   "code": "35101",
+   "hex": "#000000"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Lime",
+   "code": "35500",
+   "hex": "#C0DF16"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Gray",
+   "code": "35102",
+   "hex": "#7F7E83"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Pink",
+   "code": "35700",
+   "hex": "#FABBCB"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Baby Blue",
+   "code": "35600",
+   "hex": "#B9D9EB"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Rose Beige",
+   "code": "35701",
+   "hex": "#F0BDA5"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Violet",
+   "code": "35702",
+   "hex": "#A7A4E0"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Avocado Green",
+   "code": "35501",
+   "hex": "#BCE194"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Yellow",
+   "code": "35400",
+   "hex": "#FFD100"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Dark Blue",
+   "code": "35602",
+   "hex": "#003087"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Cyan",
+   "code": "35601",
+   "hex": "#00A9E0"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Red",
+   "code": "35200",
+   "hex": "#D6001C"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Orange",
+   "code": "35300",
+   "hex": "#FF671F"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Turquoise",
+   "code": "35603",
+   "hex": "#00C7B1"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Hot Pink",
+   "code": "35703",
+   "hex": "#EF4A81"
+  },
+  {
+   "type": "PETG Matte",
+   "name": "Caramel",
+   "code": "35801",
+   "hex": "#BF9474"
+  },
+  {
+   "type": "PLA Palette",
+   "name": "Cyan",
+   "code": "18600",
+   "hex": "#0090DA"
+  },
+  {
+   "type": "PLA Palette",
+   "name": "Magenta",
+   "code": "18200",
+   "hex": "#E24585"
+  },
+  {
+   "type": "PLA Palette",
+   "name": "Yellow",
+   "code": "18400",
+   "hex": "#FCE300"
+  },
+  {
+   "type": "PLA Palette",
+   "name": "White",
+   "code": "18100",
+   "hex": "#FFFFFF"
+  },
+  {
+   "type": "PLA Palette",
+   "name": "Key",
+   "code": "18101",
+   "hex": "#000000"
+  }
+ ]
+}

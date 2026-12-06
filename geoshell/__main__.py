@@ -38,7 +38,13 @@ def main(argv=None):
     sp.add_argument("--offset", type=float, default=0.2, help="pair: slide along the plate, as a share of the base length")
     sp.add_argument("--clear", type=float, default=2.0, help="pair: closest the two shells come, mm")
     sp.add_argument("--stl", action="store_true", help="also write an .stl (large; the .3mf is what gets printed)")
+    sp.add_argument("--colour", choices=("palette", "cmykw"),
+                    help="full colour for a tool changer: one filament per tool, or CMYKW mixes (see `colours`)")
     sp.add_argument("--out", default=os.path.join("build", "tiles"))
+
+    sp = sub.add_parser("colours", help="solve a colour scheme from the whole globe; shopping list, map, survey")
+    sp.add_argument("scheme", choices=("palette", "cmykw"))
+    sp.add_argument("--out", default=os.path.join("build", "colour"))
 
     sp = sub.add_parser("hubs", help="one of each hub shape, with lids and pin plugs")
     sp.add_argument("--out", default=os.path.join("build", "hubs"))
@@ -80,14 +86,29 @@ def main(argv=None):
             p.error("give one tile, or two for a pair")
         say = pair.timer()
         os.makedirs(args.out, exist_ok=True)
-        ctx = pair.Context(cfg, args.data_dir, say=say)
+        ctx = pair.Context(cfg, args.data_dir, say=say, colour=args.colour)
         spacing = args.spacing or SPACING_MM
-        suffix = f"_{args.spacing}mm" if args.spacing else ""
+        suffix = (f"_{args.spacing}mm" if args.spacing else "") + (f"_{args.colour}" if args.colour else "")
         if len(args.tile) == 2:
             path, info = pair.build_pair(ctx, args.tile, args.out, spacing, args.offset, args.clear, args.stl, say, suffix)
         else:
             path, info = pair.build_single(ctx, args.tile[0], args.out, spacing, args.stl, say, suffix)
         say(f"{path} {info}")
+
+    elif args.cmd == "colours":
+        import json
+        from . import colour as C
+        from .pair import GLOBAL_60S
+        os.makedirs(args.out, exist_ok=True)
+        glob = G.load_geotiff(os.path.join(args.data_dir, GLOBAL_60S))
+        im = C.Imagery(args.data_dir)
+        s = C.scheme_for(args.scheme, args.data_dir, glob, im)
+        s.save(os.path.join(args.out, f"scheme_{args.scheme}.json"))
+        C.preview_map(s, glob, im, os.path.join(args.out, f"map_{args.scheme}.png"))
+        sv = C.survey(s, cfg, glob, im)
+        json.dump(sv, open(os.path.join(args.out, f"survey_{args.scheme}.json"), "w"), indent=0)
+        for e in sorted(s.colours, key=lambda e: e["slot"]):
+            print(f"  filament {e['slot']}: {e['role']:22s} {e['name']:40s} {e['hex']}  {100 * e['share']:5.1f}% of the globe")
 
     elif args.cmd == "hubs":
         from .hub import write_hubs

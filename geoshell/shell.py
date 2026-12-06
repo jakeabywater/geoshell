@@ -417,28 +417,41 @@ def paint(out, tiles, terrain_dirs):
     return v, f, code, report
 
 
-def write_3mf(path, v, f, code, name):
+def write_3mf(path, v, f, code, name, parts=(), extruder=1):
     """A plain 3MF with seam painting on its triangles (Bambu Studio's paint_seam attribute).
 
     Not tagged as a Bambu Studio project: a project needs plate and settings files, and without them the slicer
     crashes. Bambu Studio's command-line slicer honours the painting; the desktop app may ignore it in a file it
     didn't write (use Seam position: Nearest there). Written in chunks, so a 12-million-triangle pair doesn't
-    have to fit in memory as one string, with fixed timestamps, so the same tile always gives the same file."""
+    have to fit in memory as one string, with fixed timestamps, so the same tile always gives the same file.
+
+    parts: extra modifier parts, (name, verts, tris, filament), as Bambu Studio's model_settings.config describes
+    them: one object made of components, the tile first (on filament `extruder`), then each modifier on its own."""
     ctypes = ('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
               '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
               '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
               '<Default Extension="config" ContentType="text/xml"/></Types>')
     rels = ('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
-    settings = ('<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="1">\n'
-                f'    <metadata key="name" value="{name}"/>\n    <metadata key="extruder" value="1"/>\n'
-                f'    <part id="1" subtype="normal_part">\n      <metadata key="name" value="{name}"/>\n    </part>\n'
+    top = len(parts) + 2 if parts else 1                          # the object the build places
+    pieces = [f'    <part id="1" subtype="normal_part">\n      <metadata key="name" value="{name}"/>\n    </part>\n']
+    for k, (pname, _, _, ext) in enumerate(parts):
+        pieces.append(f'    <part id="{k + 2}" subtype="modifier_part">\n      <metadata key="name" value="{pname}"/>\n'
+                      f'      <metadata key="extruder" value="{int(ext)}"/>\n    </part>\n')
+    settings = ('<?xml version="1.0" encoding="UTF-8"?>\n<config>\n'
+                f'  <object id="{top}">\n    <metadata key="name" value="{name}"/>\n'
+                f'    <metadata key="extruder" value="{int(extruder)}"/>\n' + "".join(pieces) +
                 '  </object>\n</config>\n')
     head = ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
             '<resources>\n<object id="1" type="model">\n<mesh>\n<vertices>\n')
-    tail = ('</triangles>\n</mesh>\n</object>\n</resources>\n<build>\n'
-            '<item objectid="1" transform="1 0 0 0 1 0 0 0 1 128 128 0" printable="1"/>\n</build>\n</model>\n')
+    assembly = ""
+    if parts:
+        assembly = (f'<object id="{top}" type="model">\n<components>\n'
+                    + "".join(f'<component objectid="{k + 1}"/>\n' for k in range(len(parts) + 1))
+                    + '</components>\n</object>\n')
+    tail = (f'</resources>\n<build>\n'
+            f'<item objectid="{top}" transform="1 0 0 0 1 0 0 0 1 128 128 0" printable="1"/>\n</build>\n</model>\n')
     step = 200_000
 
     def entry(name):                                              # fixed timestamps: the same tile, the same file
@@ -458,4 +471,13 @@ def write_3mf(path, v, f, code, name):
                 out.write("".join(
                     (f'<triangle v1="{a}" v2="{b}" v3="{c}" paint_seam="{k}"/>\n' if k else f'<triangle v1="{a}" v2="{b}" v3="{c}"/>\n')
                     for (a, b, c), k in zip(f[i:i + step].tolist(), code[i:i + step])).encode())
-            out.write(tail.encode())
+            out.write(b"</triangles>\n</mesh>\n</object>\n")
+            for k, (_, pv, pf, _) in enumerate(parts):
+                out.write(f'<object id="{k + 2}" type="model">\n<mesh>\n<vertices>\n'.encode())
+                for i in range(0, len(pv), step):
+                    out.write("".join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>\n' for a, b, c in pv[i:i + step]).encode())
+                out.write(b"</vertices>\n<triangles>\n")
+                for i in range(0, len(pf), step):
+                    out.write("".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>\n' for a, b, c in pf[i:i + step].tolist()).encode())
+                out.write(b"</triangles>\n</mesh>\n</object>\n")
+            out.write((assembly + tail).encode())
