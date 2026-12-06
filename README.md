@@ -80,6 +80,7 @@ Memory: a pair at full detail is about 12 million triangles and needs about 5 GB
     python -m geoshell joints --tile 00-12        # build/joints: the plates and stalks or spacers under a tile
     python -m geoshell joints --all               # every joint on the globe
     python -m geoshell pinguide                   # build/jigs: guides for gluing the tile pins (18: six tiles)
+    python -m geoshell tiles 00-12 00-13 --colour palette   # colour from satellite imagery: see docs/colour.md
 
 Tile ids run from `00-00` to `19-15` (icosahedron face, then tile). Polar tiles (one corner on a pole) are
 not supported yet. A pair takes a few minutes to build; the same inputs always give the same files.
